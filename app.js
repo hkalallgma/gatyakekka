@@ -737,45 +737,60 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("search-char-input").addEventListener("input", renderResultTable);
 
   document.getElementById("btn-export-image").addEventListener("click", async () => {
-    const target = document.getElementById("capture-area");
-    if (!target) return;
+  const target = document.getElementById("capture-area");
+  if (!target) return;
 
-    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-    const fileName = `${getCurrentSession()?.title || "gacha_result"}.png`;
+  const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+  const fileName = `${getCurrentSession()?.title || "gacha_result"}.png`;
 
-    try {
-      const canvas = await html2canvas(target, {
-        backgroundColor: "#ffffff",
-        scale: isMobile ? 1.5 : 2,
-        useCORS: true,
-        scrollX: 0,
-        scrollY: -window.scrollY
-      });
+  // 端末倍率を活かしつつ、スマホのメモリ上限に収める（必要に応じて 3 -> 2.5 に調整）
+  const dpr = window.devicePixelRatio || 1;
+  const exportScale = isMobile
+    ? Math.min(Math.max(dpr * 1.25, 2), 3)
+    : Math.min(Math.max(dpr, 2), 3);
 
-      const dataUrl = canvas.toDataURL("image/png");
+  try {
+    const canvas = await html2canvas(target, {
+      backgroundColor: "#ffffff",
+      scale: exportScale,
+      useCORS: true,
+      imageTimeout: 15000,
+      scrollX: 0,
+      scrollY: -window.scrollY
+    });
 
-      if (isMobile) {
-        showImagePreviewModal(dataUrl, fileName);
+    // 2Dコンテキストでスムージング品質を明示
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+    }
+
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        const fallbackUrl = canvas.toDataURL("image/png");
+        showImagePreviewModal(fallbackUrl, fileName);
         return;
       }
 
-      canvas.toBlob((blob) => {
-        if (!blob) {
-          showImagePreviewModal(dataUrl, fileName);
-          return;
-        }
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.download = fileName;
-        link.href = url;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 3000);
-      }, "image/png");
-    } catch (err) {
-      console.error("画像出力エラー:", err);
-      alert("画像の生成に失敗しました。キャラ数が多い場合は少し時間を置いて再度お試しください。");
-    }
+      const blobUrl = URL.createObjectURL(blob);
+
+      if (isMobile) {
+        showImagePreviewModal(blobUrl, fileName);
+        return;
+      }
+
+      const link = document.createElement("a");
+      link.download = fileName;
+      link.href = blobUrl;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+    }, "image/png");
+  } catch (err) {
+    console.error("画像出力エラー:", err);
+    alert("高画質での画像生成に失敗しました。");
+  }
   });
 });
