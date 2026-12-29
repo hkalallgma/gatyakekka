@@ -1,9 +1,9 @@
 const STORAGE_KEY = "monst_gacha_sessions_v1";
 
 const DEFAULT_ICONS = [
-  { id: "__baku__", name: "爆死", icon: "💀", isDefault: true, isCustom: false },
-  { id: "__kojou__", name: "恒常", icon: "✨", isDefault: true, isCustom: false },
-  { id: "__kakutei__", name: "確定", icon: "◎", isDefault: true, isCustom: false },
+  { id: "__kojou__", name: "恒常", icon: "恒", isDefault: true, isCustom: false },
+  { id: "__baku__", name: "爆死", icon: "爆", isDefault: true, isCustom: false },
+  { id: "__kakutei__", name: "確定", icon: "確", isDefault: true, isCustom: false },
   { id: "__hoshidama__", name: "星玉", icon: "⭐", isDefault: true, isCustom: false }
 ];
 
@@ -171,13 +171,16 @@ function refreshAll() {
 
 function renderIconGrid() {
   const session = getCurrentSession();
-  const grid = document.getElementById("icon-selector-grid");
-  grid.innerHTML = "";
+  const defaultGrid = document.getElementById("default-icon-grid");
+  const customGrid = document.getElementById("icon-selector-grid");
+  if (!defaultGrid || !customGrid) return;
+
+  defaultGrid.innerHTML = "";
+  customGrid.innerHTML = "";
 
   const isBakuSelected = (selectedCounts["__baku__"] || 0) > 0;
-  const allItems = [...DEFAULT_ICONS, ...(session.characters || []).map(c => ({ ...c, isCustom: true }))];
 
-  allItems.forEach(item => {
+  const createCard = (item) => {
     const count = selectedCounts[item.id] || 0;
     const isDisabled = isBakuSelected && item.id !== "__baku__";
     const attrClass = getAttrClass(item.element);
@@ -217,8 +220,17 @@ function renderIconGrid() {
       }
     });
 
-    grid.appendChild(card);
-  });
+    return card;
+  };
+
+  DEFAULT_ICONS.forEach(item => defaultGrid.appendChild(createCard(item)));
+
+  const customChars = (session.characters || []).map(c => ({ ...c, isCustom: true }));
+  if (customChars.length === 0) {
+    customGrid.innerHTML = `<p class="hint" style="grid-column: 1 / -1;">追加キャラはまだありません（「＋ キャラ追加」から登録できます）。</p>`;
+  } else {
+    customChars.forEach(item => customGrid.appendChild(createCard(item)));
+  }
 }
 
 function renderPending() {
@@ -537,6 +549,40 @@ function renderResultTable() {
   });
 }
 
+function showImagePreviewModal(dataUrl, fileName) {
+  let modal = document.getElementById("modal-image-preview");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "modal-image-preview";
+    modal.className = "modal";
+    modal.innerHTML = `
+      <div class="modal-content">
+        <h3>画像プレビュー</h3>
+        <p class="hint">スマホの場合は画像を長押しして「写真に保存」してください。</p>
+        <img id="preview-export-img" alt="ガチャ結果画像" style="width:100%;height:auto;border-radius:10px;border:1px solid var(--border);" />
+        <div class="modal-actions">
+          <a id="preview-download-link" class="btn secondary" style="text-decoration:none;">別タブ/保存</a>
+          <button type="button" id="btn-close-preview" class="btn primary">閉じる</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) modal.classList.add("hidden");
+    });
+    modal.querySelector("#btn-close-preview").addEventListener("click", () => {
+      modal.classList.add("hidden");
+    });
+  }
+
+  const img = modal.querySelector("#preview-export-img");
+  const link = modal.querySelector("#preview-download-link");
+  img.src = dataUrl;
+  link.href = dataUrl;
+  link.download = fileName;
+  modal.classList.remove("hidden");
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   renderMainScreen();
 
@@ -692,15 +738,44 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("btn-export-image").addEventListener("click", async () => {
     const target = document.getElementById("capture-area");
-    const canvas = await html2canvas(target, {
-      backgroundColor: "#ffffff",
-      scale: 2,
-      scrollX: 0,
-      scrollY: -window.scrollY
-    });
-    const link = document.createElement("a");
-    link.download = `${getCurrentSession()?.title || "gacha_result"}.png`;
-    link.href = canvas.toDataURL("image/png");
-    link.click();
+    if (!target) return;
+
+    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    const fileName = `${getCurrentSession()?.title || "gacha_result"}.png`;
+
+    try {
+      const canvas = await html2canvas(target, {
+        backgroundColor: "#ffffff",
+        scale: isMobile ? 1.5 : 2,
+        useCORS: true,
+        scrollX: 0,
+        scrollY: -window.scrollY
+      });
+
+      const dataUrl = canvas.toDataURL("image/png");
+
+      if (isMobile) {
+        showImagePreviewModal(dataUrl, fileName);
+        return;
+      }
+
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          showImagePreviewModal(dataUrl, fileName);
+          return;
+        }
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.download = fileName;
+        link.href = url;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 3000);
+      }, "image/png");
+    } catch (err) {
+      console.error("画像出力エラー:", err);
+      alert("画像の生成に失敗しました。キャラ数が多い場合は少し時間を置いて再度お試しください。");
+    }
   });
 });

@@ -22,7 +22,7 @@
     <section id="record-screen" class="screen">
       <header class="header">
         <button id="btn-back-main" class="btn secondary">← 一覧へ</button>
-        <input type="text" id="session-title-input" class="title-input" placeholder="ガチャタイトル（例：超・獣神祭）" />
+        <input type="text" id="session-title-input" class="title-input"/>
         <span id="save-status" class="save-status">自動保存済</span>
       </header>
 
@@ -34,31 +34,36 @@
 
       <!-- 記録タブ -->
       <div id="tab-record" class="tab-content active">
-        <div class="card">
-          <div class="card-header">
-            <h2>対象キャラ・アイコン選択</h2>
-            <button id="btn-open-add-char" class="btn icon-btn" title="対象キャラを追加">＋ キャラ追加</button>
-          </div>
-          <p class="hint">アイコンをタップした回数が排出数になります（複数選択可）。そのまま「登録」を押してください。</p>
-
-          <!-- デフォルト＋追加キャラのアイコングリッド -->
-          <div id="icon-selector-grid" class="icon-grid"></div>
-
-          <!-- 今回の10連で登録予定のリスト＆登録ボタン -->
-          <div class="pending-box">
-            <div class="pending-header">
-              <span>次の記録（<strong id="next-pull-label">10連目</strong>）</span>
-              <button id="btn-clear-pending" class="btn small danger-outline">選択クリア</button>
+        <div class="record-layout">
+          <div class="card record-main-card">
+            <div class="card-header">
+              <h2>対象キャラ・アイコン選択</h2>
+              <button id="btn-open-add-char" class="btn icon-btn" title="対象キャラを追加">＋ キャラ追加</button>
             </div>
-            <div id="pending-list" class="pending-list">まだ選択されていません</div>
-            <button id="btn-commit-pull" class="btn primary full-width">登録（10連の結果を記録）</button>
-          </div>
-        </div>
+            <p class="hint">アイコンをタップした回数が排出数になります（複数選択可）。そのまま「登録」を押してください。</p>
 
-        <!-- 履歴タイムライン -->
-        <div class="card">
-          <h2>記録履歴（最新が上）</h2>
-          <div id="timeline-list" class="timeline-list"></div>
+            <!-- デフォルトアイコン（恒常・爆死・確定・星玉） -->
+            <div id="default-icon-grid" class="icon-grid default-icon-grid"></div>
+
+            <!-- 追加キャラのアイコングリッド（横1列4つまで） -->
+            <div id="icon-selector-grid" class="icon-grid custom-icon-grid"></div>
+
+            <!-- 今回の10連で登録予定のリスト＆登録ボタン -->
+            <div class="pending-box">
+              <div class="pending-header">
+                <span>次の記録（<strong id="next-pull-label">10連目</strong>）</span>
+                <button id="btn-clear-pending" class="btn small danger-outline">選択クリア</button>
+              </div>
+              <div id="pending-list" class="pending-list">まだ選択されていません</div>
+              <button id="btn-commit-pull" class="btn primary full-width">登録（10連の結果を記録）</button>
+            </div>
+          </div>
+
+          <!-- 履歴タイムライン -->
+          <div class="card record-history-card">
+            <h2>記録履歴</h2>
+            <div id="timeline-list" class="timeline-list"></div>
+          </div>
         </div>
       </div>
 
@@ -84,7 +89,7 @@
               <strong id="stat-kojou-drops">0体 (0.00%)</strong>
             </div>
             <div class="summary-item">
-              <span>星玉回数（キュピん）</span>
+              <span>星玉回数（キュピン）</span>
               <strong id="stat-hoshidama-summary">0回 (0回)</strong>
             </div>
             <div class="summary-item">
@@ -105,7 +110,7 @@
             <table class="result-table hoshidama-table">
               <thead>
                 <tr>
-                  <th>タイミング</th>
+                  <th>回数</th>
                   <th>排出キャラ</th>
                   <th>演出</th>
                 </tr>
@@ -126,9 +131,9 @@
             <table class="result-table">
               <thead>
                 <tr>
-                  <th>タイミング</th>
-                  <th>排出内容（キャラ / 種別）</th>
-                  <th>連番 / 備考</th>
+                  <th>連目</th>
+                  <th>排出内容</th>
+                  <th>数</th>
                 </tr>
               </thead>
               <tbody id="result-table-body"></tbody>
@@ -144,7 +149,7 @@
     <div class="modal-content">
       <h3>対象キャラの設定（一括追加）</h3>
       <label>キャラ名
-        <input type="text" id="new-char-name" placeholder="例：マサムネ" />
+        <input type="text" id="new-char-name"/>
       </label>
 
       <div class="form-group">
@@ -196,11 +201,11 @@
   <!-- ===== 星玉記録モーダル ===== -->
   <div id="modal-hoshidama" class="modal hidden">
     <div class="modal-content">
-      <h3>⭐ 星玉の記録</h3>
-      <p class="hint">出たキャラを選択してください（〇〇連のカウントには含まれません）。</p>
+      <h3>星玉</h3>
+      <p class="hint">出たキャラを選択してください</p>
       <label class="kyupin-toggle">
         <input type="checkbox" id="hoshidama-kyupin" />
-        <span>⚡ キュピん演出あり！</span>
+        <span>キュピン</span>
       </label>
       <div id="hoshidama-icon-grid" class="icon-grid"></div>
       <div class="modal-actions">

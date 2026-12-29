@@ -30,7 +30,7 @@ body {
 }
 
 .container {
-  max-width: 840px;
+  max-width: 1120px;
   margin: 0 auto;
   padding: 24px 16px 48px;
 }
@@ -214,13 +214,58 @@ body {
 .tab-content { display: none; }
 .tab-content.active { display: block; animation: fadeIn 0.2s ease; }
 
-/* アイコングリッド */
+/* PCでは左：登録、右：履歴 */
+.record-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .record-layout {
+    grid-template-columns: minmax(0, 1.25fr) minmax(320px, 0.85fr);
+  }
+  .record-history-card {
+    position: sticky;
+    top: 16px;
+    max-height: calc(100vh - 48px);
+    overflow-y: auto;
+  }
+}
+
+/* アイコングリッド（横1列4つまで） */
 .icon-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
-  gap: 12px;
-  margin: 14px 0 18px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0 14px;
 }
+
+.default-icon-grid .icon-card,
+.custom-icon-grid .icon-card {
+  padding: 8px 4px;
+  min-width: 0;
+}
+
+.default-icon-grid .icon-card img,
+.default-icon-grid .icon-placeholder,
+.custom-icon-grid .icon-card img,
+.custom-icon-grid .icon-placeholder {
+  width: 40px;
+  height: 40px;
+  font-size: 1.2rem;
+}
+
+.default-icon-grid .icon-card span.icon-name,
+.custom-icon-grid .icon-card span.icon-name {
+  font-size: 0.72rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
 .icon-card {
   position: relative;
   display: flex;
@@ -439,36 +484,6 @@ body {
 
 .hoshidama-table {
   margin-bottom: 16px;
-}
-
-.total-counts-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 10px;
-  margin-top: 8px;
-}
-
-.total-count-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 9px 12px;
-  background: var(--surface-muted);
-  font-size: 0.86rem;
-}
-
-.total-count-card strong {
-  color: var(--text);
-  font-weight: 800;
-}
-
-.total-count-card span {
-  color: var(--text-muted);
-  font-weight: 700;
-  white-space: nowrap;
 }
 
 .export-btn {
