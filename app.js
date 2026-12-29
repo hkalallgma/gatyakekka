@@ -21,6 +21,7 @@ let sessions = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
 let currentSessionId = null;
 let selectedCounts = {};
 let stagedChars = [];
+let activePreviewBlobUrl = null;
 
 function getAttrClass(element) {
   return element ? `attr-${element}` : "";
@@ -99,7 +100,8 @@ function escapeHtml(str) {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function showScreen(screenId) {
@@ -490,7 +492,15 @@ function renderResults() {
     }
   }
 
+  syncHoshidamaExportSection();
   renderResultTable();
+}
+
+function syncHoshidamaExportSection() {
+  const checkbox = document.getElementById("include-hoshidama-in-export");
+  const section = document.getElementById("hoshidama-capture-section");
+  if (!checkbox || !section) return;
+  section.classList.toggle("hidden", !checkbox.checked);
 }
 
 function renderResultTable() {
@@ -549,7 +559,14 @@ function renderResultTable() {
   });
 }
 
-function showImagePreviewModal(dataUrl, fileName) {
+function revokeActivePreviewBlob() {
+  if (activePreviewBlobUrl) {
+    URL.revokeObjectURL(activePreviewBlobUrl);
+    activePreviewBlobUrl = null;
+  }
+}
+
+function showImagePreviewModal(imageSrc, fileName, isBlobUrl = false) {
   let modal = document.getElementById("modal-image-preview");
   if (!modal) {
     modal = document.createElement("div");
@@ -567,24 +584,34 @@ function showImagePreviewModal(dataUrl, fileName) {
       </div>
     `;
     document.body.appendChild(modal);
-    modal.addEventListener("click", (e) => {
-      if (e.target === modal) modal.classList.add("hidden");
-    });
-    modal.querySelector("#btn-close-preview").addEventListener("click", () => {
+
+    const closeModal = () => {
       modal.classList.add("hidden");
+      revokeActivePreviewBlob();
+    };
+
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) closeModal();
     });
+    modal.querySelector("#btn-close-preview").addEventListener("click", closeModal);
+  }
+
+  revokeActivePreviewBlob();
+  if (isBlobUrl) {
+    activePreviewBlobUrl = imageSrc;
   }
 
   const img = modal.querySelector("#preview-export-img");
   const link = modal.querySelector("#preview-download-link");
-  img.src = dataUrl;
-  link.href = dataUrl;
+  img.src = imageSrc;
+  link.href = imageSrc;
   link.download = fileName;
   modal.classList.remove("hidden");
 }
 
 document.addEventListener("DOMContentLoaded", () => {
   renderMainScreen();
+  syncHoshidamaExportSection();
 
   document.getElementById("btn-new-session").addEventListener("click", createNewSession);
 
@@ -612,6 +639,11 @@ document.addEventListener("DOMContentLoaded", () => {
       renderResults();
     });
   });
+
+  const includeHoshiCheckbox = document.getElementById("include-hoshidama-in-export");
+  if (includeHoshiCheckbox) {
+    includeHoshiCheckbox.addEventListener("change", syncHoshidamaExportSection);
+  }
 
   document.getElementById("btn-clear-pending").addEventListener("click", () => {
     selectedCounts = {};
@@ -737,60 +769,58 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("search-char-input").addEventListener("input", renderResultTable);
 
   document.getElementById("btn-export-image").addEventListener("click", async () => {
-  const target = document.getElementById("capture-area");
-  if (!target) return;
+    const target = document.getElementById("capture-area");
+    if (!target) return;
 
-  const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-  const fileName = `${getCurrentSession()?.title || "gacha_result"}.png`;
+    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    const fileName = `${getCurrentSession()?.title || "gacha_result"}.png`;
+    const dpr = window.devicePixelRatio || 1;
+    const exportScale = isMobile
+      ? Math.min(Math.max(dpr * 1.25, 2), 3)
+      : Math.min(Math.max(dpr, 2), 3);
 
-  // 端末倍率を活かしつつ、スマホのメモリ上限に収める（必要に応じて 3 -> 2.5 に調整）
-  const dpr = window.devicePixelRatio || 1;
-  const exportScale = isMobile
-    ? Math.min(Math.max(dpr * 1.25, 2), 3)
-    : Math.min(Math.max(dpr, 2), 3);
+    syncHoshidamaExportSection();
 
-  try {
-    const canvas = await html2canvas(target, {
-      backgroundColor: "#ffffff",
-      scale: exportScale,
-      useCORS: true,
-      imageTimeout: 15000,
-      scrollX: 0,
-      scrollY: -window.scrollY
-    });
+    try {
+      const canvas = await html2canvas(target, {
+        backgroundColor: "#ffffff",
+        scale: exportScale,
+        useCORS: true,
+        imageTimeout: 15000,
+        scrollX: 0,
+        scrollY: -window.scrollY
+      });
 
-    // 2Dコンテキストでスムージング品質を明示
-    const ctx = canvas.getContext("2d");
-    if (ctx) {
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = "high";
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+      }
+
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          showImagePreviewModal(canvas.toDataURL("image/png"), fileName, false);
+          return;
+        }
+
+        const blobUrl = URL.createObjectURL(blob);
+
+        if (isMobile) {
+          showImagePreviewModal(blobUrl, fileName, true);
+          return;
+        }
+
+        const link = document.createElement("a");
+        link.download = fileName;
+        link.href = blobUrl;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+      }, "image/png");
+    } catch (err) {
+      console.error("画像出力エラー:", err);
+      alert("高画質での画像生成に失敗しました。キャラ数が多い場合は少し時間を置いて再度お試しください。");
     }
-
-    canvas.toBlob((blob) => {
-      if (!blob) {
-        const fallbackUrl = canvas.toDataURL("image/png");
-        showImagePreviewModal(fallbackUrl, fileName);
-        return;
-      }
-
-      const blobUrl = URL.createObjectURL(blob);
-
-      if (isMobile) {
-        showImagePreviewModal(blobUrl, fileName);
-        return;
-      }
-
-      const link = document.createElement("a");
-      link.download = fileName;
-      link.href = blobUrl;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
-    }, "image/png");
-  } catch (err) {
-    console.error("画像出力エラー:", err);
-    alert("高画質での画像生成に失敗しました。");
-  }
   });
 });

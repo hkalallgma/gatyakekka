@@ -106,19 +106,26 @@
           <div id="stats-grid" class="stats-grid"></div>
 
           <h3>星玉の記録</h3>
-          <div class="table-wrapper">
-            <table class="result-table hoshidama-table">
-              <thead>
-                <tr>
-                  <th>回数</th>
-                  <th>排出キャラ</th>
-                  <th>演出</th>
-                </tr>
-              </thead>
-              <tbody id="hoshidama-table-body"></tbody>
-            </table>
+          <div id="hoshidama-capture-section">
+            <div class="table-wrapper">
+              <table class="result-table hoshidama-table">
+                <thead>
+                  <tr>
+                    <th>回数</th>
+                    <th>排出キャラ</th>
+                    <th>演出</th>
+                  </tr>
+                </thead>
+                <tbody id="hoshidama-table-body"></tbody>
+              </table>
+            </div>
           </div>
         </div>
+
+        <label class="export-option-toggle">
+          <input type="checkbox" id="include-hoshidama-in-export" checked />
+          <span>画像出力に「星玉の記録」を含める</span>
+        </label>
 
         <button id="btn-export-image" class="btn primary full-width export-btn">結果・統計を画像で出力する</button>
 
