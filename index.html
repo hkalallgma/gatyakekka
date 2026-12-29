@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ガチャの記録</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+</head>
+<body>
+  <div class="container">
+    <!-- ===== メイン画面 ===== -->
+    <section id="main-screen" class="screen active">
+      <header class="header">
+        <h1>ガチャの記録</h1>
+        <button id="btn-new-session" class="btn primary">＋ 新規作成</button>
+      </header>
+      <div id="session-list" class="session-list"></div>
+    </section>
+
+    <!-- ===== 記録＆結果画面 ===== -->
+    <section id="record-screen" class="screen">
+      <header class="header">
+        <button id="btn-back-main" class="btn secondary">← 一覧へ</button>
+        <input type="text" id="session-title-input" class="title-input" placeholder="ガチャタイトル（例：超・獣神祭）" />
+        <span id="save-status" class="save-status">自動保存済</span>
+      </header>
+
+      <!-- タブ切替 -->
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="tab-record">記録画面</button>
+        <button class="tab-btn" data-tab="tab-result">結果画面（統計・画像）</button>
+      </div>
+
+      <!-- 記録タブ -->
+      <div id="tab-record" class="tab-content active">
+        <div class="card">
+          <div class="card-header">
+            <h2>対象キャラ・アイコン選択</h2>
+            <button id="btn-open-add-char" class="btn icon-btn" title="対象キャラを追加">＋ キャラ追加</button>
+          </div>
+          <p class="hint">アイコンをタップした回数が排出数になります（複数選択可）。そのまま「登録」を押してください。</p>
+
+          <!-- デフォルト＋追加キャラのアイコングリッド -->
+          <div id="icon-selector-grid" class="icon-grid"></div>
+
+          <!-- 今回の10連で登録予定のリスト＆登録ボタン -->
+          <div class="pending-box">
+            <div class="pending-header">
+              <span>次の記録（<strong id="next-pull-label">10連目</strong>）</span>
+              <button id="btn-clear-pending" class="btn small danger-outline">選択クリア</button>
+            </div>
+            <div id="pending-list" class="pending-list">まだ選択されていません</div>
+            <button id="btn-commit-pull" class="btn primary full-width">登録（10連の結果を記録）</button>
+          </div>
+        </div>
+
+        <!-- 履歴タイムライン -->
+        <div class="card">
+          <h2>記録履歴（最新が上）</h2>
+          <div id="timeline-list" class="timeline-list"></div>
+        </div>
+      </div>
+
+      <!-- 結果タブ -->
+      <div id="tab-result" class="tab-content">
+        <div id="capture-area" class="card capture-area">
+          <h2 id="result-capture-title">ガチャ結果統計</h2>
+          <div class="summary-grid">
+            <div class="summary-item">
+              <span>合計使用オーブ数</span>
+              <strong id="stat-total-orbs">0個</strong>
+            </div>
+            <div class="summary-item">
+              <span>合計連数</span>
+              <strong id="stat-total-pulls">0連</strong>
+            </div>
+            <div class="summary-item">
+              <span>限定排出数（確率）</span>
+              <strong id="stat-limited-drops">0体 (0.00%)</strong>
+            </div>
+            <div class="summary-item">
+              <span>恒常排出数（確率）</span>
+              <strong id="stat-kojou-drops">0体 (0.00%)</strong>
+            </div>
+            <div class="summary-item">
+              <span>星玉回数（キュピん）</span>
+              <strong id="stat-hoshidama-summary">0回 (0回)</strong>
+            </div>
+            <div class="summary-item">
+              <span>爆死回数</span>
+              <strong id="stat-baku-count">0回</strong>
+            </div>
+            <div class="summary-item">
+              <span>確定回数</span>
+              <strong id="stat-confirm-count">0回</strong>
+            </div>
+          </div>
+
+          <h3>個別キャラ 排出確率（星玉除外）</h3>
+          <div id="stats-grid" class="stats-grid"></div>
+
+          <h3>星玉の記録</h3>
+          <div class="table-wrapper">
+            <table class="result-table hoshidama-table">
+              <thead>
+                <tr>
+                  <th>タイミング</th>
+                  <th>排出キャラ</th>
+                  <th>演出</th>
+                </tr>
+              </thead>
+              <tbody id="hoshidama-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <button id="btn-export-image" class="btn primary full-width export-btn">結果・統計を画像で出力する</button>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>排出履歴一覧</h2>
+            <input type="text" id="search-char-input" class="search-input" placeholder="キャラ名で絞り込み..." />
+          </div>
+          <div class="table-wrapper">
+            <table class="result-table">
+              <thead>
+                <tr>
+                  <th>タイミング</th>
+                  <th>排出内容（キャラ / 種別）</th>
+                  <th>連番 / 備考</th>
+                </tr>
+              </thead>
+              <tbody id="result-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===== キャラ一括追加モーダル ===== -->
+  <div id="modal-add-char" class="modal hidden">
+    <div class="modal-content">
+      <h3>対象キャラの設定（一括追加）</h3>
+      <label>キャラ名
+        <input type="text" id="new-char-name" placeholder="例：マサムネ" />
+      </label>
+
+      <div class="form-group">
+        <span class="form-label">属性</span>
+        <div class="element-radio-group" id="element-radio-group">
+          <label class="element-radio" title="火">
+            <input type="radio" name="char-element" value="fire" checked />
+            <span class="element-dot dot-fire"></span>
+          </label>
+          <label class="element-radio" title="水">
+            <input type="radio" name="char-element" value="water" />
+            <span class="element-dot dot-water"></span>
+          </label>
+          <label class="element-radio" title="木">
+            <input type="radio" name="char-element" value="wood" />
+            <span class="element-dot dot-wood"></span>
+          </label>
+          <label class="element-radio" title="光">
+            <input type="radio" name="char-element" value="light" />
+            <span class="element-dot dot-light"></span>
+          </label>
+          <label class="element-radio" title="闇">
+            <input type="radio" name="char-element" value="dark" />
+            <span class="element-dot dot-dark"></span>
+          </label>
+        </div>
+      </div>
+
+      <label>キャラ画像（任意）
+        <input type="file" id="new-char-image" accept="image/*" />
+      </label>
+
+      <button type="button" id="btn-stage-char" class="btn secondary full-width" style="margin-top:0; margin-bottom:12px;">↓ リストに追加</button>
+
+      <div class="staged-box">
+        <div class="staged-header">追加予定のキャラ（<span id="staged-count">0</span>体）</div>
+        <div id="staged-char-list" class="staged-char-list">
+          <span class="hint">まだリストに追加されていません</span>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="btn-cancel-char" class="btn secondary">キャンセル</button>
+        <button type="button" id="btn-save-char" class="btn primary">一括で登録する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 星玉記録モーダル ===== -->
+  <div id="modal-hoshidama" class="modal hidden">
+    <div class="modal-content">
+      <h3>⭐ 星玉の記録</h3>
+      <p class="hint">出たキャラを選択してください（〇〇連のカウントには含まれません）。</p>
+      <label class="kyupin-toggle">
+        <input type="checkbox" id="hoshidama-kyupin" />
+        <span>⚡ キュピん演出あり！</span>
+      </label>
+      <div id="hoshidama-icon-grid" class="icon-grid"></div>
+      <div class="modal-actions">
+        <button type="button" id="btn-cancel-hoshidama" class="btn secondary">キャンセル</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
